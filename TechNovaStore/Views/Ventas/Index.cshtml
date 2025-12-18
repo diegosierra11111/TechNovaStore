@@ -1,0 +1,59 @@
+﻿@model IEnumerable<TechNovaStore.Models.Venta>
+
+@{
+    ViewData["Title"] = "Ventas";
+}
+
+<h2>Ventas Registradas</h2>
+
+<form method="get" asp-action="Index" class="mb-4">
+    <div class="row">
+        <div class="col-md-5">
+            <input type="text" name="searchCliente" class="form-control" placeholder="Buscar por nombre del cliente..." />
+        </div>
+
+        <div class="col-md-4">
+            <input type="date" name="fecha" class="form-control" />
+        </div>
+
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100">Buscar</button>
+        </div>
+    </div>
+</form>
+
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>Cliente</th>
+            <th>Fecha</th>
+            <th>Total</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model != null && Model.Any())
+        {
+            foreach (var venta in Model)
+            {
+                <tr>
+                    <td>@venta.Cliente.Nombre</td>
+                    <td>@venta.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@venta.Total.ToString("C")</td>
+                    <td>
+                        <a asp-action="Details" asp-route-id="@venta.Id" class="btn btn-info btn-sm">Detalles</a>
+                    </td>
+
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="3" class="text-center">No hay ventas registradas.</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<a asp-action="Create" class="btn btn-success">Registrar nueva venta</a>

@@ -1,0 +1,251 @@
+﻿@{
+    ViewData["Title"] = "Registrar Venta";
+}
+
+<h2>Registrar Venta</h2>
+
+<div asp-validation-summary="All" class="alert alert-danger" style="display:@(ViewData.ModelState.IsValid ? "none" : "block")"></div>
+
+<form asp-action="Create" method="post">
+
+    <div class="mb-3">
+        <label class="form-label">Cliente</label>
+        <select class="form-select" name="ClienteId" required>
+            <option value="">Seleccione un cliente</option>
+            @foreach (var c in ViewBag.Clientes)
+            {
+                <option value="@c.Id">@c.Nombre</option>
+            }
+        </select>
+    </div>
+
+    <hr />
+
+    <h4>Seleccionar productos</h4>
+
+    <div id="productos-container">
+
+        <!-- FILA BASE DE PRODUCTO -->
+        <div class="row mb-3 producto-row">
+            <div class="col-md-4">
+                <select class="form-select producto-select" name="ProductoId[]" required>
+                    <option value="">Seleccione un producto</option>
+                    @foreach (var p in ViewBag.Productos)
+                    {
+                        // usamos data-precio y data-stock para pasar info al JS
+                        <option value="@p.Id" data-precio="@p.PrecioUnitario" data-stock="@p.Stock">
+                            @p.Nombre (Stock: @p.Stock)
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <input type="number" name="Cantidad[]" class="form-control cantidad-input" placeholder="Cantidad" min="1" required />
+            </div>
+
+            <div class="col-md-3">
+                <div>Precio unitario: <span class="precio-unitario">0.00</span></div>
+                <div>Subtotal: <span class="subtotal fw-bold">0.00</span></div>
+            </div>
+
+            <div class="col-md-3 d-flex align-items-start">
+                <button type="button" class="btn btn-danger remove-product">X</button>
+            </div>
+
+            <!-- aquí se inyectará el error de stock por fila -->
+        </div>
+
+    </div>
+
+    <div class="mt-2 mb-3">
+        <button type="button" id="agregar" class="btn btn-secondary">Agregar producto</button>
+    </div>
+
+    <hr />
+
+    <h4>Total de la venta: <span id="totalVenta" class="fw-bold">0.00</span></h4>
+
+    <div class="mt-3">
+        <button id="btnGuardar" type="submit" class="btn btn-primary">Guardar Venta</button>
+        <a asp-action="Index" class="btn btn-dark">Volver</a>
+    </div>
+
+</form>
+
+<!-- =========================
+     SCRIPT: funcionamiento
+     ========================= -->
+
+<script>
+    (function () {
+        // Elementos globales
+        const container = document.getElementById('productos-container');
+        const btnAgregar = document.getElementById('agregar');
+        const btnGuardar = document.getElementById('btnGuardar');
+        const totalSpan = document.getElementById('totalVenta');
+
+        // FUNCIONES AUXILIARES
+        function parseNumber(v) {
+            const n = parseFloat(v);
+            return isNaN(n) ? 0 : n;
+        }
+
+        // Calcula subtotal de una fila y devuelve booleano si hay error de stock
+        function actualizarFila(row) {
+            // Selección y cantidad
+            const select = row.querySelector('select.producto-select');
+            const cantidadInput = row.querySelector('input.cantidad-input');
+            const precioSpan = row.querySelector('.precio-unitario');
+            const subtotalSpan = row.querySelector('.subtotal');
+
+            const opcion = select.options[select.selectedIndex];
+            const precio = opcion && opcion.dataset && opcion.dataset.precio ? parseNumber(opcion.dataset.precio) : 0;
+            const stock = opcion && opcion.dataset && opcion.dataset.stock ? parseInt(opcion.dataset.stock) : 0;
+            const cantidad = parseInt(cantidadInput.value) || 0;
+
+            // Actualizar precio unitario y subtotal visibles
+            precioSpan.innerText = precio.toFixed(2);
+            subtotalSpan.innerText = (precio * cantidad).toFixed(2);
+
+            // Manejar error de stock: mostrar debajo de la fila (si aplica)
+            // Primero quitar error previo
+            const existingError = row.querySelector('.stock-error');
+            if (existingError) existingError.remove();
+
+            if (opcion && cantidad > 0 && cantidad > stock) {
+                const err = document.createElement('div');
+                err.className = 'stock-error text-danger mt-2';
+                err.innerText = `❌ Stock insuficiente: disponible ${stock}, solicitado ${cantidad}`;
+                row.appendChild(err);
+                return true; // hay error
+            }
+            return false; // sin error
+        }
+
+        // Recalcula todo el total y devuelve si hay cualquier error de stock
+        function recalcularTotalYErrores() {
+            let total = 0;
+            let hayError = false;
+            document.querySelectorAll('.producto-row').forEach(row => {
+                const select = row.querySelector('select.producto-select');
+                const opcion = select.options[select.selectedIndex];
+                const precio = opcion && opcion.dataset && opcion.dataset.precio ? parseNumber(opcion.dataset.precio) : 0;
+                const cantidad = parseInt(row.querySelector('input.cantidad-input').value) || 0;
+                total += precio * cantidad;
+
+                // actualizar fila (subtotal + detectar errores)
+                const filaConError = actualizarFila(row);
+                if (filaConError) hayError = true;
+            });
+
+            totalSpan.innerText = total.toFixed(2);
+            // activar/desactivar botones segun errores
+            btnGuardar.disabled = hayError;
+            btnAgregar.disabled = hayError;
+            return hayError;
+        }
+
+        // Inicializar: calc en la fila base
+        recalcularTotalYErrores();
+        actualizarProductosDeshabilitados();  
+
+
+        // DELEGACION: cuando cambie select o cantidad
+        container.addEventListener('input', function (e) {
+            const target = e.target;
+                if (target.matches('select.producto-select') || target.matches('input.cantidad-input')) {
+        recalcularTotalYErrores();
+        actualizarProductosDeshabilitados();   
+    }
+
+        });
+
+        // Agregar nueva fila
+        btnAgregar.addEventListener('click', function () {
+            // clonar la primera fila
+            const firstRow = container.querySelector('.producto-row');
+            const newRow = firstRow.cloneNode(true);
+
+            // limpiar valores del clone
+            const select = newRow.querySelector('select.producto-select');
+            const cantidadInput = newRow.querySelector('input.cantidad-input');
+            select.selectedIndex = 0;
+            cantidadInput.value = '';
+            // limpiar subtotales y precio y errores
+            newRow.querySelector('.precio-unitario').innerText = '0.00';
+            newRow.querySelector('.subtotal').innerText = '0.00';
+            const oldErr = newRow.querySelector('.stock-error');
+            if (oldErr) oldErr.remove();
+
+            // añadir al container
+            container.appendChild(newRow);
+
+            // recalcular (para actualizar estados de botones)
+            recalcularTotalYErrores();
+             actualizarProductosDeshabilitados();
+        });
+
+        // Eliminar fila (delegación)
+        container.addEventListener('click', function (e) {
+            if (e.target.matches('.remove-product')) {
+                const rows = container.querySelectorAll('.producto-row');
+                const row = e.target.closest('.producto-row');
+                if (rows.length <= 1) {
+                    // si solo queda 1 fila, en lugar de borrar, limpiarla
+                    row.querySelector('select.producto-select').selectedIndex = 0;
+                    row.querySelector('input.cantidad-input').value = '';
+                    row.querySelector('.precio-unitario').innerText = '0.00';
+                    row.querySelector('.subtotal').innerText = '0.00';
+                    const oldErr = row.querySelector('.stock-error');
+                    if (oldErr) oldErr.remove();
+                } else {
+                    row.remove();
+                }
+                recalcularTotalYErrores();
+                 actualizarProductosDeshabilitados();
+            }
+        });
+
+        // previene que se envíe el formulario si hay errores (extra de seguridad)
+        document.querySelector('form[asp-action="Create"]').addEventListener('submit', function (ev) {
+            const hayError = recalcularTotalYErrores();
+            if (hayError) {
+                ev.preventDefault();
+                // mostrar el resumen de errores arriba (opcional)
+                const summary = document.querySelector('[asp-validation-summary]');
+                if (summary) {
+                    summary.style.display = 'block';
+                    summary.innerText = 'Corrija los errores de stock en las filas antes de guardar.';
+                }
+            }
+        });
+
+    })();
+
+        // =======================
+    // EVITAR PRODUCTOS REPETIDOS
+    // =======================
+    function actualizarProductosDeshabilitados() {
+        const seleccionados = [];
+        document.querySelectorAll("select.producto-select").forEach(select => {
+            if (select.value) seleccionados.push(select.value);
+        });
+
+        document.querySelectorAll("select.producto-select").forEach(select => {
+            const valorActual = select.value;
+
+            for (let opt of select.options) {
+                if (opt.value === "") continue;
+
+                if (opt.value === valorActual) {
+                    opt.disabled = false;
+                } else {
+                    opt.disabled = seleccionados.includes(opt.value);
+                }
+            }
+        });
+    }
+
+</script>
+ 

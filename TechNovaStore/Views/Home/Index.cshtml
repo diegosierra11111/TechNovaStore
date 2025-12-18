@@ -1,0 +1,45 @@
+﻿@{
+    ViewData["Title"] = "Inicio";
+}
+
+<div class="text-center mt-5">
+    <h1 class="display-4">Sistema de Gestión de Tienda</h1>
+    <p class="lead">Selecciona una opción para continuar</p>
+</div>
+
+<div class="row mt-4">
+
+    <!-- Clientes -->
+    <div class="col-md-4 mb-3">
+        <div class="card shadow-sm p-4 text-center">
+            <h4>Clientes</h4>
+            <p>Gestiona la información de tus clientes.</p>
+            <a asp-controller="clientes" asp-action="Index" class="btn btn-primary w-100">
+                Ir a Clientes
+            </a>
+        </div>
+    </div>
+
+    <!-- Productos -->
+    <div class="col-md-4 mb-3">
+        <div class="card shadow-sm p-4 text-center">
+            <h4>Productos</h4>
+            <p>Administra el inventario y precios.</p>
+            <a asp-controller="Productoes" asp-action="Index" class="btn btn-success w-100">
+                Ir a Productos
+            </a>
+        </div>
+    </div>
+
+    <!-- Ventas -->
+    <div class="col-md-4 mb-3">
+        <div class="card shadow-sm p-4 text-center">
+            <h4>Ventas</h4>
+            <p>Registra y consulta ventas realizadas.</p>
+            <a asp-controller="ventas" asp-action="Index" class="btn btn-danger w-100">
+                Ir a Ventas
+            </a>
+        </div>
+    </div>
+
+</div>
